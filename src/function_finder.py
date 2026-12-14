@@ -46,14 +46,12 @@ The Results given will be:
 from .argument_parser import write_permission, check_input_file
 from typing import Dict, List, Tuple, Any
 from pathlib import Path
-from llm_sdk import Small_LLM_Model  # type: ignore [attr-defined]
+from llm_sdk import Small_LLM_Model
 from colorama import Fore, Style
 from .timeit import time_it
-import numpy as np
 import json
 import os
 
-min_float = -np.finfo(np.float64).max
 
 
 def percentage_bar(success: int, total: int) -> str:
@@ -295,15 +293,16 @@ def run_prompts(definitions: List[Dict[str, Any]],
                 new_token: str = ""
                 tokens = llm.encode(prompt + def_str + res + name).tolist()[0]
                 logits = llm.get_logits_from_input_ids(tokens)
+                min_logit = min(logits)
                 while True:
                     max_index = logits.index(max(logits))
-                    new_token = llm.decode(logits.index(max(logits)))
+                    new_token = llm.decode([logits.index(max(logits))])
                     if all((logit_in_str(max_index, names, llm),
                             new_token != " ")):
                         break
                     if new_token.find("null") != -1:
                         break
-                    logits[max_index] = min_float
+                    logits[max_index] = min_logit
                 name += new_token
                 if name.endswith('",'):
                     return name
@@ -355,10 +354,11 @@ def run_prompts(definitions: List[Dict[str, Any]],
                 while True:
                     tokens = llm.encode(defs + res + params).tolist()[0]
                     logits = llm.get_logits_from_input_ids(tokens)
+                    min_logit = min(logits)
                     # Constraining the logits
                     while True:
                         max_index = logits.index(max(logits))
-                        new_token = llm.decode(max_index)
+                        new_token = llm.decode([max_index])
                         if param_type in ("int", "float", "number"):
                             if new_token.isdigit():
                                 break
@@ -366,7 +366,7 @@ def run_prompts(definitions: List[Dict[str, Any]],
                                 break
                         elif new_token != " ":
                             break
-                        logits[max_index] = min_float
+                        logits[max_index] = min_logit
                     params += new_token
                     if params[-1] in ["}", '"', ","]:
                         break
