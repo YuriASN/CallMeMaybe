@@ -49,9 +49,11 @@ from pathlib import Path
 from llm_sdk import Small_LLM_Model
 from colorama import Fore, Style
 from .timeit import time_it
+import traceback
 import json
 import os
 
+NUMBERS = ["int", "interger", "float", "number"]
 
 
 def percentage_bar(success: int, total: int) -> str:
@@ -81,7 +83,7 @@ def _get_definition(
         if funct["name"] == funct_name:
             return funct
 
-    raise KeyError(f"In _get_definition(): {funct_name} not found.")
+    raise KeyError(f"In _get_definition(): '{funct_name}' not found.")
 
 
 def _param_type(definition: Dict[str, Any], param: str) -> str:
@@ -100,6 +102,7 @@ def _param_type(definition: Dict[str, Any], param: str) -> str:
     for key, value in definition["parameters"].items():
         if key == param:
             return str(value["type"])
+
     raise KeyError(f"In _param_type() on function {definition['name']}: "
                    f"Parameter: {param} not found.")
 
@@ -217,7 +220,7 @@ def get_data(input_definitions: List[Dict[str, Any]] | str | None,
             output = output_file
         write_permission(output)
     except Exception as err:
-        raise Exception(f"Getting data: {err}")
+        raise Exception(f"Write permission on output file: {err}")
 
     return definitions, prompts, output
 
@@ -284,7 +287,7 @@ def run_prompts(definitions: List[Dict[str, Any]],
             names: str = ""
             for each in definitions:
                 names = names + "," + each["name"]
-            name: str = '"name": "fn'
+            name: str = '"name": "'
             def_str = str(definitions)
             prompt = "Find the function to solve the prompt using " \
                      "only one of these functions. If no function can solve " \
@@ -293,25 +296,30 @@ def run_prompts(definitions: List[Dict[str, Any]],
                 new_token: str = ""
                 tokens = llm.encode(prompt + def_str + res + name).tolist()[0]
                 logits = llm.get_logits_from_input_ids(tokens)
-                min_logit = min(logits)
+                min_logit = min(logits) - 1
                 while True:
                     max_index = logits.index(max(logits))
                     new_token = llm.decode([logits.index(max(logits))])
-                    if all((logit_in_str(max_index, names, llm),
-                            new_token != " ")):
-                        break
-                    if new_token.find("null") != -1:
+                    if (
+                        (logit_in_str(max_index, names, llm)
+                         and new_token != " ")
+                        or "null" in new_token
+                    ):
                         break
                     logits[max_index] = min_logit
                 name += new_token
-                if name.endswith('",'):
+                if name.endswith('",') or "null" in new_token:
                     return name
         except Exception as err:
+            last = traceback.extract_tb(err.__traceback__)[-1]
+            line = (f"In {last.name}. At {last.filename}:{last.lineno}")
             raise Exception(f"Getting name: {err}\n"
-                            f"Current name: {name}") from err
+                            f"Current name: {name}\n\n{line}") from err
         except KeyboardInterrupt as interr:
-            raise Exception("Interrupted getting name\nCurrent name:\n"
-                            f"\t'{name}'") from interr
+            last = traceback.extract_tb(interr.__traceback__)[-1]
+            line = (f"In {last.name}. At {last.filename}:{last.lineno}")
+            raise Exception(f"Interrupted getting name\nCurrent name:"
+                            f"\n\t'{name}'\n\n{line}") from interr
 
     @time_it
     def get_parameters(definition: Dict[str, Any], res: str,
@@ -331,56 +339,72 @@ def run_prompts(definitions: List[Dict[str, Any]],
         try:
             # List with the name of all function parameters
             keys = list(definition["parameters"].keys())
-            i = 1
-            params: str = ' "parameters": { ' + f'"{keys[0]}":'
+            i = 0
+            params: str = ' "parameters": { ' + f'"{keys[0]}": '
             param_type: str = _param_type(definition, keys[0])
             if param_type in ["string", "str"]:
-                params += ' "'
+                params += '"'
             defs = str(definition)
             while True:
                 new_token: str = ""
                 if params.endswith(','):
                     # Read new parameter from the definitions
-                    if i < len(keys):
+                    if i + 1 < len(keys):
+                        i = i + 1
                         params += f' "{keys[i]}": '
                         param_type = _param_type(
                             definition, keys[i])
                         if param_type in ["string", "str"]:
                             params += '"'
-                        i = i + 1
                     else:
                         return params[:params.rfind(",")]
                 # LLM call to find next token
                 while True:
+                    stop = False
                     tokens = llm.encode(defs + res + params).tolist()[0]
                     logits = llm.get_logits_from_input_ids(tokens)
-                    min_logit = min(logits)
+                    min_logit = min(logits) - 1
                     # Constraining the logits
                     while True:
                         max_index = logits.index(max(logits))
                         new_token = llm.decode([max_index])
-                        if param_type in ("int", "float", "number"):
-                            if new_token.isdigit():
+                        if param_type in NUMBERS:
+                            if (
+                                new_token.isdigit()
+                                or new_token in ["-", "."]
+                                or "null" in new_token
+                            ):
                                 break
-                            elif new_token in ["}", ",", " null"]:
+                            elif not params.endswith('": '):
+                                if new_token in ["}", ","]:
+                                    break
+                            elif new_token.isspace() or new_token == "{{}}":
+                                stop = True
                                 break
                         elif new_token != " ":
                             break
                         logits[max_index] = min_logit
+                    if stop or "null" in new_token:
+                        params += "null"
+                        break
                     params += new_token
                     if params[-1] in ["}", '"', ","]:
                         break
                 # If it's the end of the parameters
-                if i == len(keys):
+                if i + 1 == len(keys):
                     if params.endswith(','):
                         return params[:params.rfind(",")]
                     return params
         except Exception as err:
+            last = traceback.extract_tb(err.__traceback__)[-1]
+            line = (f"In {last.name}. At {last.filename}:{last.lineno}")
             raise Exception(f"Getting parameters: {err}\n"
-                            f"Current parameter: {params}") from err
+                            f"Current parameter: {params}\n\n{line}") from err
         except KeyboardInterrupt as interr:
-            raise Exception("Interrupted getting parameters\nCurrent params:"
-                            f"\n\t'{params}'") from interr
+            last = traceback.extract_tb(interr.__traceback__)[-1]
+            line = (f"In {last.name}. At {last.filename}:{last.lineno}")
+            raise Exception(f"Interrupted getting parameters\nCurrent"
+                            f" params:\n\t'{params}'\n\n{line}") from interr
 
     if not definitions:
         raise NotImplementedError(
@@ -407,16 +431,21 @@ def run_prompts(definitions: List[Dict[str, Any]],
             current_res = '{"prompt": "' + prompt + '", '
             run_time: float = 0
             res_name, run_time = get_name(definitions, current_res, llm)
-            current_res += res_name
-            name: str = current_res[current_res.rfind('": "') + 4:-2]
-            print(f"function name found in {run_time}s...", end="", flush=True)
-            run_time = 0
-            res_param, run_time = get_parameters(_get_definition(
-                definitions, name),
-                current_res, llm)
-            current_res += res_param
-            print(f" function parameters found in {run_time}s...",
-                  end="", flush=True)
+            if "null" in res_name:
+                print(f"{Fore.YELLOW}"
+                      f"No function found for this question{Style.RESET_ALL}")
+                current_res += '"name": "not found"}'
+            else:
+                current_res += res_name
+                name: str = current_res[current_res.rfind('": "') + 4:-2]
+                print(f"function name found in {run_time}s...",
+                      end="", flush=True)
+                run_time = 0
+                res_param, run_time = get_parameters(
+                    _get_definition(definitions, name), current_res, llm)
+                current_res += res_param
+                print(f" function parameters found in {run_time}s...",
+                      end="", flush=True)
             while current_res.count("{") > current_res.count("}"):
                 current_res += "}"
             try:
@@ -439,7 +468,9 @@ def run_prompts(definitions: List[Dict[str, Any]],
         raise Exception(f"Running LLM: {err}\nCurrent result:\n\t"
                         f"'{current_res}'") from err
     except KeyboardInterrupt as interr:
-        raise Exception(f"Runnning LLM: {interr.args[0]}")
+        last = traceback.extract_tb(interr.__traceback__)[-1]
+        line = (f"In {last.name}. At {last.filename}:{last.lineno}")
+        raise Exception(f"Runnning LLM: {interr.args[0]}\n\n{line}")
 
     return result
 
@@ -460,4 +491,6 @@ def export_result(result: List[Dict[str, Any]], output: str) -> None:
             json.dump(result, file, indent=4)
         print(f"{Style.BRIGHT}{Fore.GREEN}Json file saved!{Style.RESET_ALL}")
     except Exception as err:
-        raise Exception(f"Writing to output: {err}")
+        last = traceback.extract_tb(err.__traceback__)[-1]
+        line = (f"In {last.name}. At {last.filename}:{last.lineno}")
+        raise Exception(f"Writing to output: {err}\n\n{line}")
