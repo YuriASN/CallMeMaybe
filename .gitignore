@@ -3,3 +3,4 @@ __pycache__/
 .mypy_cache/
 .vscode
 data/output
+prog_cache
