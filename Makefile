@@ -1,4 +1,5 @@
-EXCLUDES = --exclude 'llm_sdk/','.venv/'
+FLAKE8_EXCLUDES = --exclude=llm_sdk,.venv
+MYPY_EXCLUDES = --exclude '(^|/)(llm_sdk|\.venv)(/|$$)'
 
 install:
 	uv sync
@@ -15,11 +16,11 @@ clean:
 	-rm -rf prog_cache
 
 lint:
-	-uv run flake8 $(EXCLUDES) .
+	-uv run flake8 $(FLAKE8_EXCLUDES) .
 	-uv run mypy --warn-return-any --warn-unused-ignores \
 	--ignore-missing-imports --disallow-untyped-defs --check-untyped-defs \
-	$(EXCLUDES) .
+	$(MYPY_EXCLUDES) .
 
 lint-strict:
-	-uv run flake8 $(EXCLUDES) .
-	-uv run mypy --strict $(EXCLUDES) .
+	-uv run flake8 $(FLAKE8_EXCLUDES) .
+	-uv run mypy --strict $(MYPY_EXCLUDES) .
