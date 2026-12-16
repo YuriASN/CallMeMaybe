@@ -57,6 +57,8 @@ NUMBERS = ["int", "interger", "float", "number"]
 
 
 def percentage_bar(success: int, total: int) -> str:
+    if not total:
+        total = 1
     width = 40
     percentage = success / total
     filled = int(width * percentage)
@@ -447,6 +449,7 @@ def run_prompts(definitions: List[Dict[str, Any]],
             if "null" in res_name:
                 print(f"{Fore.LIGHTYELLOW_EX}"
                       f"No function found for this question{Style.RESET_ALL}")
+                fails += 1
                 continue
             else:
                 current_res += res_name
@@ -472,13 +475,15 @@ def run_prompts(definitions: List[Dict[str, Any]],
                 print(f" {Fore.LIGHTGREEN_EX}valid json.{Style.RESET_ALL}")
                 success += 1
 
-        print(f"Json constraining: {percentage_bar(success, success + fails)}%"
+        print(f"Json constraining: {percentage_bar(success, success + fails)}"
               f" ({success}/{success + fails})")
-        print(f"Prompts solved: {percentage_bar(success, len(prompts))}%"
+        print(f"Prompts solved: {percentage_bar(success, len(prompts))}"
               f" ({success}/{len(prompts)})")
 
     except Exception as err:
-        raise Exception(f"Running LLM: {err}\nCurrent result:\n\t"
+        last = traceback.extract_tb(err.__traceback__)[-1]
+        line = (f"In {last.name}. At {last.filename}:{last.lineno}")
+        raise Exception(f"Running LLM: {err}\n{line}\nCurrent result:\n\t"
                         f"'{current_res}'") from err
     except KeyboardInterrupt as interr:
         last = traceback.extract_tb(interr.__traceback__)[-1]
