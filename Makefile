@@ -1,5 +1,5 @@
 FLAKE8_EXCLUDES = --exclude=llm_sdk,.venv
-MYPY_EXCLUDES = --exclude '(^|/)(llm_sdk|\.venv)(/|$$)'
+MYPY_EXCLUDES = --exclude "(^|/)(llm_sdk|\.venv)(/|$$)"
 
 install:
 	uv sync

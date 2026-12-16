@@ -345,7 +345,7 @@ def run_prompts(definitions: List[Dict[str, Any]],
             param_type: str = _param_type(definition, keys[0])
             if param_type in ["string", "str"]:
                 params += '"'
-            defs = (str(definition))
+            defs = str(definition)
             digit_count = -1
             while True:
                 new_token: str = ""
@@ -374,8 +374,10 @@ def run_prompts(definitions: List[Dict[str, Any]],
                             if (
                                 not params.endswith('": ')
                                 and any(symbol in new_token
-                                        for symbol in ["}", ","])
+                                        for symbol in ["}", ",", "."])
                             ):
+                                break
+                            if params.endswith('": ') and "-" in new_token:
                                 break
                             if (
                                 new_token.isspace()
@@ -388,7 +390,6 @@ def run_prompts(definitions: List[Dict[str, Any]],
                                 break
                             if (
                                 new_token.isdigit()
-                                or new_token in ["-", "."]
                                 or "null" in new_token
                             ):
                                 digit_count += 1
@@ -435,7 +436,7 @@ def run_prompts(definitions: List[Dict[str, Any]],
         for each in prompts:
             prompt = each["prompt"]
             if prompt == "" or prompt.isspace():
-                print(f"{Fore.LIGHTRED_EX}Prompt '{prompt}' is empty."
+                print(f"{Fore.LIGHTYELLOW_EX}Prompt '{prompt}' is empty."
                       f"{Style.RESET_ALL}")
                 continue
             print(f"{Fore.LIGHTBLUE_EX}Running prompt:{Style.RESET_ALL} '"
@@ -444,9 +445,9 @@ def run_prompts(definitions: List[Dict[str, Any]],
             run_time: float = 0
             res_name, run_time = get_name(definitions, current_res, llm)
             if "null" in res_name:
-                print(f"{Fore.YELLOW}"
+                print(f"{Fore.LIGHTYELLOW_EX}"
                       f"No function found for this question{Style.RESET_ALL}")
-                current_res += '"name": "not found"}'
+                continue
             else:
                 current_res += res_name
                 name: str = current_res[current_res.rfind('": "') + 4:-2]
