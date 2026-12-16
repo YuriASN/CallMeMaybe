@@ -87,7 +87,7 @@ The prompts must have only the `prompt` key:
 
 Ironically, AI was used as my resource to explain how a LLM works.  
 Asked for an extensive explanation behind the LLM calls and what the tokens can really be regardless of the model being used.  
-It was also used to review the code against this README, pointing what was outdated, and to help updating it.  
+It was also used to review the code against this README, pointing what was outdated.  
 
 ## Algorithm explanation
 
@@ -164,7 +164,7 @@ find.export_result(result, data[2])
 Output on the terminal for each prompt:  
 ```
 Running prompt: 'What is the sum of 2 and 3?'
-function name found in 0.85s... function parameters found in 0.42s... valid json.
+function name found in 4.85s... function parameters found in 3.42s... valid json.
 ```
 
 Output file:  
