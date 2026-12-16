@@ -46,7 +46,7 @@ The Results given will be:
 from .argument_parser import write_permission, check_input_file
 from typing import Dict, List, Tuple, Any
 from pathlib import Path
-from llm_sdk import Small_LLM_Model
+from llm_sdk import Small_LLM_Model  # type: ignore [attr-defined]
 from colorama import Fore, Style
 from .timeit import time_it
 import traceback
@@ -292,6 +292,7 @@ def run_prompts(definitions: List[Dict[str, Any]],
             prompt = "Find the function to solve the prompt using " \
                      "only one of these functions. If no function can solve " \
                      "the prompt, forget about it and just say 'null'. "
+            res = f'\nUser request: "{res}"\n\n'
             while True:
                 new_token: str = ""
                 tokens = llm.encode(prompt + def_str + res + name).tolist()[0]
@@ -344,7 +345,8 @@ def run_prompts(definitions: List[Dict[str, Any]],
             param_type: str = _param_type(definition, keys[0])
             if param_type in ["string", "str"]:
                 params += '"'
-            defs = str(definition)
+            defs = (str(definition))
+            digit_count = -1
             while True:
                 new_token: str = ""
                 if params.endswith(','):
@@ -370,28 +372,38 @@ def run_prompts(definitions: List[Dict[str, Any]],
                         new_token = llm.decode([max_index])
                         if param_type in NUMBERS:
                             if (
+                                not params.endswith('": ')
+                                and any(symbol in new_token
+                                        for symbol in ["}", ","])
+                            ):
+                                break
+                            if (
+                                new_token.isspace()
+                                or new_token == "{{}}"
+                            ):
+                                stop = True
+                                break
+                            if digit_count > 50:
+                                new_token = "}"
+                                break
+                            if (
                                 new_token.isdigit()
                                 or new_token in ["-", "."]
                                 or "null" in new_token
                             ):
-                                break
-                            elif not params.endswith('": '):
-                                if new_token in ["}", ","]:
-                                    break
-                            elif new_token.isspace() or new_token == "{{}}":
-                                stop = True
+                                digit_count += 1
                                 break
                         elif new_token != " ":
                             break
                         logits[max_index] = min_logit
-                    if stop or "null" in new_token:
+                    if param_type in NUMBERS and (stop or "null" in new_token):
                         params += "null"
                         break
                     params += new_token
-                    if params[-1] in ["}", '"', ","]:
+                    if any(key in new_token for key in ["}", '"', ","]):
                         break
                 # If it's the end of the parameters
-                if i + 1 == len(keys):
+                if i + 1 >= len(keys):
                     if params.endswith(','):
                         return params[:params.rfind(",")]
                     return params
