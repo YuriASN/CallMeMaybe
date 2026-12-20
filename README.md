@@ -23,12 +23,12 @@ uv sync --cache-dir prog_cache/uv
 
 ```bash
 make run
-# Runs the main on the virtual environment using 'uv'.
+# Runs the module on the virtual environment using 'uv'.
 ```
 
 ```bash
 make debug
-# Runs the main inside the python debugger (pdb).
+# Runs the module inside the python debugger (pdb).
 ```
 
 ```bash
@@ -81,7 +81,6 @@ The prompts must have only the `prompt` key:
 
 - [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B): Model used by default.  
 - [Hugging Face - Text generation strategies](https://huggingface.co/docs/transformers/main/en/generation_strategies): How the next token is chosen from the logits.  
-- [Efficient Guided Generation for Large Language Models](https://arxiv.org/abs/2307.09702): Paper behind constrained decoding with structured outputs.  
 - [Python json module](https://docs.python.org/3/library/json.html): Used to validate and export the results.  
 - [uv documentation](https://docs.astral.sh/uv/): Dependency management and virtual environment.  
 
@@ -124,7 +123,6 @@ After those changes the processing time was reduced in about 40% compared to pas
 - **eternal '0'**: Some numbers were getting an endless loop of `0`. A maximum of 50 digits was added, closing the parameters once reached.  
 - **quotes on prompts**: Prompts with `"` were breaking the json. They are now escaped before running the LLM.  
 - **prompts without a function**: The LLM was always choosing a function, even when none could solve the prompt. Now it can answer `null` and those prompts are removed from the output.  
-- **known issue**: Something on `get_name` is still affecting the answer of `get_parameters`, still need to figure out why.  
 
 ## Testing Strategy
 
