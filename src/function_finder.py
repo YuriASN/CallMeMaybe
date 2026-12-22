@@ -109,6 +109,24 @@ def _param_type(definition: Dict[str, Any], param: str) -> str:
                    f"Parameter: {param} not found.")
 
 
+def _open_quotes(s: str) -> bool:
+    """Returns boolean if string 's' has open quotes"""
+    open = False
+    quote, prev = "", ""
+
+    for char in s:
+        if char in ["'", '"'] and prev != "\\":
+            if not open:
+                open = True
+                quote = char
+            elif open and char == quote:
+                open = False
+                quote = ""
+        prev = char
+
+    return open
+
+
 def _validate_input_received(definitions: List[Dict[str, Any]],
                              prompts: List[Dict[str, str]]) -> None:
     """
@@ -369,26 +387,34 @@ def run_prompts(definitions: List[Dict[str, Any]],
                     logits = llm.get_logits_from_input_ids(tokens)
                     min_logit = min(logits) - 1
                     # Constraining the logits
+                    dot = False
                     while True:
                         max_index = logits.index(max(logits))
                         new_token = llm.decode([max_index])
                         if param_type in NUMBERS:
-                            if (
-                                not params.endswith('": ')
-                                and any(symbol in new_token
-                                        for symbol in ["}", ",", "."])
-                            ):
-                                break
+                            if not params.endswith('": '):
+                                if any(symbol in new_token
+                                       for symbol in ["}", ","]):
+                                    break
+                                if "." in new_token:
+                                    if not dot:
+                                        dot = True
+                                        break
+                                    new_token = new_token.removesuffix(".")
+                                    stop = True
+                                    break
                             if params.endswith('": ') and "-" in new_token:
                                 break
-                            if (
-                                new_token.isspace()
-                                or new_token == "{{}}"
-                            ):
+                            if new_token.isspace():
+                                if not dot:
+                                    new_token = ".0"
+                                stop = True
+                                break
+                            if new_token == "{{}}":
                                 stop = True
                                 break
                             if digit_count > 50:
-                                new_token = "}"
+                                new_token = ".0}"
                                 break
                             if (
                                 new_token.isdigit()
@@ -399,10 +425,12 @@ def run_prompts(definitions: List[Dict[str, Any]],
                         elif new_token != " ":
                             break
                         logits[max_index] = min_logit
+                    params += new_token
+                    if _open_quotes(params):
+                        continue
                     if param_type in NUMBERS and (stop or "null" in new_token):
                         params += "null"
                         break
-                    params += new_token
                     if any(key in new_token for key in ["}", '"', ","]):
                         break
                 # If it's the end of the parameters
@@ -443,7 +471,7 @@ def run_prompts(definitions: List[Dict[str, Any]],
                 continue
             print(f"{Fore.LIGHTBLUE_EX}Running prompt:{Style.RESET_ALL} '"
                   f"{prompt}'")
-            current_res = '{"prompt": "' + prompt + '", '
+            current_res = '{"prompt": "' + (prompt) + '", '
             run_time: float = 0
             res_name, run_time = get_name(definitions, current_res, llm)
             if "null" in res_name:
@@ -464,6 +492,9 @@ def run_prompts(definitions: List[Dict[str, Any]],
                       end="", flush=True)
             while current_res.count("{") > current_res.count("}"):
                 current_res += "}"
+            #parse the prompt
+            start = 11
+            end = len(prompt) + start
             try:
                 current_dict: Dict[str, Any] = json.loads(current_res)
             except json.JSONDecodeError as err:
