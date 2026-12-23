@@ -170,7 +170,7 @@ def _validate_input_received(definitions: List[Dict[str, Any]],
                 raise KeyError(
                     f"Key '{key}' is invalid for a prompt.")
         # Check if prompt has " and change for \""
-        each['prompt'] = each['prompt'].replace('"', '\\"')
+        each['prompt'] = each['prompt'].replace('"', "'")
 
 
 def get_data(input_definitions: List[Dict[str, Any]] | str | None,
@@ -477,7 +477,6 @@ def run_prompts(definitions: List[Dict[str, Any]],
             if "null" in res_name:
                 print(f"{Fore.LIGHTYELLOW_EX}"
                       f"No function found for this question{Style.RESET_ALL}")
-                fails += 1
                 continue
             else:
                 current_res += res_name
@@ -492,9 +491,8 @@ def run_prompts(definitions: List[Dict[str, Any]],
                       end="", flush=True)
             while current_res.count("{") > current_res.count("}"):
                 current_res += "}"
-            #parse the prompt
-            start = 11
-            end = len(prompt) + start
+            current_res = current_res.replace(
+                prompt, prompt.replace("\\", "\\\\"))
             try:
                 current_dict: Dict[str, Any] = json.loads(current_res)
             except json.JSONDecodeError as err:
