@@ -53,7 +53,7 @@ import traceback
 import json
 import os
 
-NUMBERS = ["int", "interger", "float", "number"]
+NUMBERS = ["int", "integer","float", "number"]
 
 
 def percentage_bar(success: int, total: int) -> str:
@@ -394,7 +394,10 @@ def run_prompts(definitions: List[Dict[str, Any]],
                         if param_type in NUMBERS:
                             if digit_count > 50:
                                 new_token = ""
-                                if not dot:
+                                if (
+                                    not dot 
+                                    and param_type in ["float", "number"]
+                                ):
                                     new_token = ".0"
                                     dot = True
                                 new_token += "}"
@@ -402,7 +405,10 @@ def run_prompts(definitions: List[Dict[str, Any]],
                             if not params.endswith('": '):
                                 if any(symbol in new_token
                                        for symbol in ["}", ","]):
-                                    if not dot:
+                                    if (
+                                        not dot
+                                        and param_type in ["float", "number"]
+                                    ):
                                         params += ".0"
                                         dot = True
                                     break
@@ -415,7 +421,9 @@ def run_prompts(definitions: List[Dict[str, Any]],
                             if params.endswith('": ') and "-" in new_token:
                                 break
                             if new_token.isspace():
-                                if not dot and digit_count:
+                                if (not dot and digit_count
+                                    and param_type in ["float", "number"]
+                                ):
                                     new_token = ".0"
                                     dot = True
                                 if not digit_count:
