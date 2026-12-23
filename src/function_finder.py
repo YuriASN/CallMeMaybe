@@ -53,7 +53,7 @@ import traceback
 import json
 import os
 
-NUMBERS = ["int", "integer","float", "number"]
+NUMBERS = ["int", "integer", "float", "number"]
 
 
 def percentage_bar(success: int, total: int) -> str:
@@ -127,6 +127,27 @@ def _open_quotes(s: str) -> bool:
     return open
 
 
+def _fix_backslash(s: str) -> str:
+    """Add double backslashes on solo backslashes in 's'"""
+    new_s = ""
+    s_len = len(s)
+    i = 0
+    while i < s_len:
+        jump = 0
+        if s[i] == "\\":
+            if i + 1 == s_len:
+                new_s += "\\"
+            elif s[i + 1] == "\\":
+                new_s += "\\"
+                jump = 1
+            elif s[i + 1] not in ['"', "'"]:
+                new_s += "\\"
+        new_s += s[i]
+        i += 1 + jump
+
+    return new_s
+
+
 def _validate_input_received(definitions: List[Dict[str, Any]],
                              prompts: List[Dict[str, str]]) -> None:
     """
@@ -170,7 +191,7 @@ def _validate_input_received(definitions: List[Dict[str, Any]],
                 raise KeyError(
                     f"Key '{key}' is invalid for a prompt.")
         # Check if prompt has " and change for \""
-        each['prompt'] = each['prompt'].replace('"', "'")
+        each['prompt'] = each['prompt'].replace('"', '\\"')
 
 
 def get_data(input_definitions: List[Dict[str, Any]] | str | None,
@@ -395,7 +416,7 @@ def run_prompts(definitions: List[Dict[str, Any]],
                             if digit_count > 50:
                                 new_token = ""
                                 if (
-                                    not dot 
+                                    not dot
                                     and param_type in ["float", "number"]
                                 ):
                                     new_token = ".0"
@@ -421,7 +442,8 @@ def run_prompts(definitions: List[Dict[str, Any]],
                             if params.endswith('": ') and "-" in new_token:
                                 break
                             if new_token.isspace():
-                                if (not dot and digit_count
+                                if (
+                                    not dot and digit_count
                                     and param_type in ["float", "number"]
                                 ):
                                     new_token = ".0"
@@ -507,8 +529,7 @@ def run_prompts(definitions: List[Dict[str, Any]],
                       end="", flush=True)
             while current_res.count("{") > current_res.count("}"):
                 current_res += "}"
-            current_res = current_res.replace(
-                prompt, prompt.replace("\\", "\\\\"))
+            current_res = _fix_backslash(current_res)
             try:
                 current_dict: Dict[str, Any] = json.loads(current_res)
             except json.JSONDecodeError as err:
