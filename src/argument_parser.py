@@ -77,14 +77,14 @@ def parse_files(argv: List[str]) -> List[Any]:
             "output": "data/output/function_calling_results.json"
         }
         for i in range(1, len(argv) - 1, 2):
-            flag = argv[i][2:]
+            flag = argv[i]
             value = argv[i + 1]
             if argv[i].startswith("--"):
-                if flag not in io_files.keys():
-                    raise NameError(f"Flag: '{flag}' is invalid!")
+                if flag[2:] not in io_files.keys():
+                    raise NameError(f"Flag: '{flag[2:]}' is invalid!")
                 if not argv[i + 1] or value.startswith("--"):
-                    raise ValueError(f"Missing '{flag}' flag's value!")
-                io_files[flag] = value
+                    raise ValueError(f"Missing '{flag[2:]}' flag's value!")
+                io_files[flag[2:]] = value
             else:
                 raise NameError(F"Invalid parameter: '{flag}'")
         write_permission(io_files["output"])
