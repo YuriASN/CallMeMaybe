@@ -380,6 +380,7 @@ def run_prompts(definitions: List[Dict[str, Any]],
                             params += '"'
                     else:
                         return params[:params.rfind(",")]
+                dot = False
                 # LLM call to find next token
                 while True:
                     stop = False
@@ -387,34 +388,41 @@ def run_prompts(definitions: List[Dict[str, Any]],
                     logits = llm.get_logits_from_input_ids(tokens)
                     min_logit = min(logits) - 1
                     # Constraining the logits
-                    dot = False
                     while True:
                         max_index = logits.index(max(logits))
                         new_token = llm.decode([max_index])
                         if param_type in NUMBERS:
+                            if digit_count > 50:
+                                new_token = ""
+                                if not dot:
+                                    new_token = ".0"
+                                    dot = True
+                                new_token += "}"
+                                break
                             if not params.endswith('": '):
                                 if any(symbol in new_token
                                        for symbol in ["}", ","]):
-                                    break
-                                if "." in new_token:
                                     if not dot:
+                                        params += ".0"
                                         dot = True
-                                        break
-                                    new_token = new_token.removesuffix(".")
-                                    stop = True
                                     break
+                            if "." in new_token:
+                                if not dot:
+                                    dot = True
+                                    break
+                                else:
+                                    new_token = ","
                             if params.endswith('": ') and "-" in new_token:
                                 break
                             if new_token.isspace():
-                                if not dot:
+                                if not dot and digit_count:
                                     new_token = ".0"
-                                stop = True
+                                    dot = True
+                                if not digit_count:
+                                    stop = True
                                 break
                             if new_token == "{{}}":
                                 stop = True
-                                break
-                            if digit_count > 50:
-                                new_token = ".0}"
                                 break
                             if (
                                 new_token.isdigit()
